@@ -452,7 +452,7 @@
 <body>
 <div class="app">
   <nav class="topbar" aria-label="Navegação">
-    <a class="back-btn" href="./INDEX.html">
+    <a class="back-btn" href="./index.html">
       <span aria-hidden="true">&larr;</span>
       Voltar para a Central
     </a>
@@ -605,10 +605,10 @@
     return raw.replace(/Destinata\?rio/gi, 'Destinatário');
   }
 
-  function findProtocolColumnIndex(headers) {
-    let idx = headers.findIndex(h => normalizeHeader(h) === 'protocolo');
+  function findProtocolColumnindex(headers) {
+    let idx = headers.findindex(h => normalizeHeader(h) === 'protocolo');
     if (idx !== -1) return idx;
-    return headers.findIndex(h => normalizeHeader(h).includes('protocolo'));
+    return headers.findindex(h => normalizeHeader(h).includes('protocolo'));
   }
 
   function detectCsvDelimiter(text) {
@@ -639,47 +639,47 @@
     const sheet = workbook.Sheets[firstSheetName];
     const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
 
-    const headerRowIndex = matrix.findIndex(row => row.some(cell => String(cell).trim() !== ''));
-    if (headerRowIndex === -1) {
+    const headerRowindex = matrix.findindex(row => row.some(cell => String(cell).trim() !== ''));
+    if (headerRowindex === -1) {
       throw new Error('A planilha está vazia.');
     }
 
-    const rawHeaders = matrix[headerRowIndex].map((h, i) => cleanHeaderLabel(h, i));
+    const rawHeaders = matrix[headerRowindex].map((h, i) => cleanHeaderLabel(h, i));
 
     const validColIndices = rawHeaders
       .map((_, colIdx) => colIdx)
       .filter(colIdx => {
-        const headerText = String(matrix[headerRowIndex][colIdx] || '').trim();
+        const headerText = String(matrix[headerRowindex][colIdx] || '').trim();
         if (headerText && !/^coluna \d+$/i.test(headerText)) return true;
-        return matrix.slice(headerRowIndex + 1).some(r => String(r[colIdx] || '').trim() !== '');
+        return matrix.slice(headerRowindex + 1).some(r => String(r[colIdx] || '').trim() !== '');
       });
 
     const filteredHeaders = validColIndices.map(i => rawHeaders[i]);
     const rows = matrix
-      .slice(headerRowIndex + 1)
+      .slice(headerRowindex + 1)
       .filter(row => row.some(cell => String(cell).trim() !== ''))
       .map(row => validColIndices.map(i => String(row[i] ?? '').trim()));
 
-    const detectedIndex = findProtocolColumnIndex(filteredHeaders);
+    const detectedindex = findProtocolColumnindex(filteredHeaders);
 
     return {
       fileName: file.name,
       sheetName: firstSheetName,
       headers: filteredHeaders,
       rows,
-      detectedIndex
+      detectedindex
     };
   }
 
-  function populateSelect(selectEl, headers, detectedIndex) {
+  function populateSelect(selectEl, headers, detectedindex) {
     selectEl.innerHTML = '';
     headers.forEach((h, idx) => {
       const opt = document.createElement('option');
       opt.value = String(idx);
-      opt.textContent = idx === detectedIndex ? `Coluna detectada: ${h}` : `Coluna: ${h}`;
+      opt.textContent = idx === detectedindex ? `Coluna detectada: ${h}` : `Coluna: ${h}`;
       selectEl.appendChild(opt);
     });
-    selectEl.value = String(detectedIndex >= 0 ? detectedIndex : 0);
+    selectEl.value = String(detectedindex >= 0 ? detectedindex : 0);
     selectEl.hidden = false;
   }
 
@@ -708,10 +708,10 @@
     try {
       const parsed = await parseFile(file);
       state[slot] = parsed;
-      populateSelect(selectEl, parsed.headers, parsed.detectedIndex);
+      populateSelect(selectEl, parsed.headers, parsed.detectedindex);
 
-      if (parsed.detectedIndex >= 0) {
-        metaEl.innerHTML = `Aba: <strong>${escapeHtml(parsed.sheetName)}</strong> &bull; Coluna <strong>"${escapeHtml(parsed.headers[parsed.detectedIndex])}"</strong> (${parsed.rows.length} linhas).`;
+      if (parsed.detectedindex >= 0) {
+        metaEl.innerHTML = `Aba: <strong>${escapeHtml(parsed.sheetName)}</strong> &bull; Coluna <strong>"${escapeHtml(parsed.headers[parsed.detectedindex])}"</strong> (${parsed.rows.length} linhas).`;
       } else {
         metaEl.innerHTML = `Aba: <strong>${escapeHtml(parsed.sheetName)}</strong> &bull; Selecione a coluna de protocolo abaixo:`;
       }
@@ -754,12 +754,12 @@
     return indices.slice(0, 3);
   }
 
-  function extractProtocols(dataset, colIndex) {
+  function extractProtocols(dataset, colindex) {
     const map = new Map();
-    const previewCols = findPreviewColumns(dataset.headers, colIndex);
+    const previewCols = findPreviewColumns(dataset.headers, colindex);
 
     for (const row of dataset.rows) {
-      const display = String(row[colIndex] ?? '').trim();
+      const display = String(row[colindex] ?? '').trim();
       const key = normalizeValue(display);
       if (!key) continue;
 
