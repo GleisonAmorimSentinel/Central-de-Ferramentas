@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Divisor e Editor de PDF</title>
+<style>
+  :root {
+    --bg-base: #060b14;
+    --bg-glow: radial-gradient(circle at 82% 8%, rgba(20, 87, 197, 0.28) 0%, rgba(12, 34, 72, 0.12) 38%, rgba(6, 11, 20, 0) 68%);
+    --surface: rgba(11, 19, 34, 0.88);
+    --surface-elevated: rgba(16, 28, 49, 0.9);
+    --border: rgba(148, 178, 224, 0.16);
+    --border-strong: rgba(56, 189, 248, 0.35);
+    --text-main: #f4f7fb;
+    --text-muted: #93a4be;
+    --text-label: #c4d1e6;
+    --accent: #257cff;
+    --accent-hover: #1a67db;
+    --accent-cyan: #38bdf8;
+    --secondary-bg: rgba(37, 124, 255, 0.14);
+    --secondary-hover: rgba(37, 124, 255, 0.24);
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --danger-text: #fca5a5;
+    --success-text: #4ade80;
+    --error-text: #f87171;
+    font-family: "Segoe UI", Inter, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 36px 20px;
+    min-height: 100vh;
+    color: var(--text-main);
+    background-color: var(--bg-base);
+    background-image: var(--bg-glow);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app {
+    width: min(100%, 1040px);
+    margin: 0 auto;
+    flex: 1;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-label);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+  }
+
+  .back-btn:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+    background: var(--surface-elevated);
+    transform: translateX(-2px);
+  }
+
+  .back-btn.switch-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .back-btn:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+  }
+
+  header {
+    margin-bottom: 26px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    margin-bottom: 10px;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 24px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--accent-cyan);
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 4.5vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-main);
+  }
+
+  h1 span { color: var(--accent-cyan); }
+
+  header p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(10px);
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    flex-shrink: 0;
+  }
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--text-main);
+  }
+
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .mode-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    text-align: left;
+    padding: 15px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+    color: var(--text-main);
+  }
+
+  .mode-tab:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background: rgba(22, 38, 66, 0.95);
+  }
+
+  .mode-tab.active {
+    border-color: var(--accent-cyan);
+    background: linear-gradient(145deg, rgba(37, 124, 255, 0.22), rgba(16, 28, 49, 0.95));
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
+  }
+
+  .mode-tab-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .mode-tab.active .mode-tab-title {
+    color: var(--accent-cyan);
+  }
+
+  .mode-tab-desc {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--text-muted);
+    line-height: 1.35;
+  }
+
+  .mode-panel[hidden] { display: none; }
+
+  .file-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  input[type=file] {
+    max-width: 100%;
+    color: var(--text-label);
+    font-size: 14px;
+  }
+
+  input[type=file]::file-selector-button {
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 9px 14px;
+    margin-right: 12px;
+    font: 600 13px "Segoe UI", Arial, sans-serif;
+    color: var(--text-main);
+    background: var(--secondary-bg);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+
+  input[type=file]::file-selector-button:hover {
+    background: var(--secondary-hover);
+    border-color: var(--accent-cyan);
+  }
+
+  .muted {
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.45;
+    margin: 10px 0 0;
+  }
+
+  .muted code {
+    color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.1);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: Consolas, monospace;
+  }
+
+  .file-info {
+    margin-top: 14px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: var(--surface-elevated);
+    border: 1px solid var(--border);
+    font-size: 14px;
+    color: var(--text-label);
+  }
+
+  .file-info strong { color: var(--accent-cyan); }
+
+  .cuts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cut {
+    display: grid;
+    grid-template-columns: 0.9fr 0.9fr 1.6fr auto;
+    gap: 12px;
+    align-items: end;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-elevated);
+  }
+
+  .remove-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 12px;
+    align-items: end;
+  }
+
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text-label);
+  }
+
+  input[type=number],
+  input[type=text] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font: inherit;
+    font-size: 14px;
+    min-width: 0;
+    color: var(--text-main);
+    background: rgba(6, 12, 24, 0.85);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  input[type=number]:focus,
+  input[type=text]:focus {
+    outline: none;
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  }
+
+  input::placeholder { color: #637591; }
+
+  button {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 16px;
+    font: 600 14px "Segoe UI", Arial, sans-serif;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  }
+
+  button:active:not(:disabled) { transform: translateY(1px); }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+  }
+
+  .primary {
+    color: #ffffff;
+    background: linear-gradient(135deg, #257cff 0%, #1659c7 100%);
+    box-shadow: 0 6px 18px rgba(37, 124, 255, 0.3);
+  }
+
+  .primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #3587ff 0%, #1450b3 100%);
+  }
+
+  .secondary {
+    color: #d8e8ff;
+    background: var(--secondary-bg);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+
+  .secondary:hover:not(:disabled) {
+    background: var(--secondary-hover);
+    border-color: var(--accent-cyan);
+  }
+
+  .danger {
+    color: var(--danger-text);
+    background: var(--danger-bg);
+    border: 1px solid rgba(248, 113, 113, 0.25);
+    padding: 10px 13px;
+  }
+
+  .danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.24);
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+
+  #status {
+    margin-top: 14px;
+    font-size: 14px;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .success { color: var(--success-text); }
+  .error { color: var(--error-text); }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  footer {
+    width: min(100%, 1040px);
+    margin: 24px auto 0;
+    color: #71839f;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  @media (max-width: 700px) {
+    body { padding: 24px 14px; }
+    .panel { padding: 18px; }
+    .mode-tabs { grid-template-columns: 1fr; }
+    .cut { grid-template-columns: 1fr 1fr; }
+    .cut .name { grid-column: 1 / -1; }
+    .cut .remove { grid-column: 1 / -1; justify-self: end; }
+    .remove-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="topbar" aria-label="Navegação">
+    <a class="back-btn" href="./INDEX.html">
+      <span aria-hidden="true">&larr;</span>
+      Voltar para a Central
+    </a>
+    <a class="back-btn switch-btn" href="./CONFERIR%20ENCOMENDAS.HTML">
+      Ir para Conferir Encomendas
+      <span aria-hidden="true">&rarr;</span>
+    </a>
+  </nav>
+
+  <header>
+    <div class="eyebrow">Ferramenta de PDF</div>
+    <h1>Divisor e Editor de <span>PDF</span></h1>
+    <p>Escolha uma ação por vez: remova páginas indesejadas ou divida o PDF em vários arquivos por intervalo.</p>
+  </header>
+
+  <section class="panel">
+    <div class="step-header">
+      <span class="step-badge">1</span>
+      <h2>Selecione o PDF original</h2>
+    </div>
+    <div class="file-row">
+      <input id="pdfFile" type="file" accept="application/pdf,.pdf">
+      <span class="muted" style="margin:0;">O processamento acontece localmente no seu navegador.</span>
+    </div>
+    <div id="fileInfo" class="file-info">Nenhum PDF selecionado.</div>
+  </section>
+
+  <section class="panel">
+    <div class="step-header">
+      <span class="step-badge">2</span>
+      <h2>Escolha o que deseja fazer</h2>
+    </div>
+
+    <div class="mode-tabs" role="tablist" aria-label="Modo de operação">
+      <button class="mode-tab active" id="tabRemove" type="button" role="tab" aria-selected="true" aria-controls="panelRemove">
+        <span class="mode-tab-title">Remover páginas</span>
+        <span class="mode-tab-desc">Exclui páginas específicas e gera um único PDF atualizado.</span>
+      </button>
+      <button class="mode-tab" id="tabSplit" type="button" role="tab" aria-selected="false" aria-controls="panelSplit">
+        <span class="mode-tab-title">Dividir por intervalo</span>
+        <span class="mode-tab-desc">Separa faixas de páginas em um ou mais arquivos PDF.</span>
+      </button>
+    </div>
+
+    <div class="mode-panel" id="panelRemove" role="tabpanel" aria-labelledby="tabRemove">
+      <div class="remove-grid">
+        <div>
+          <label for="pagesToRemove">Páginas para remover</label>
+          <input id="pagesToRemove" type="text" placeholder="Ex.: 9 ou 2, 4, 7-9">
+        </div>
+        <div>
+          <label for="removeOutputName">Nome do novo arquivo (sem .pdf)</label>
+          <input id="removeOutputName" type="text" placeholder="Padrão: nome-sem-paginas">
+        </div>
+      </div>
+      <p class="muted">Digite uma página (ex.: <code>9</code>) ou várias páginas e intervalos separados por vírgula (ex.: <code>1, 9, 10</code> ou <code>3-5</code>).</p>
+      <div class="actions">
+        <button class="primary" id="removePagesBtn" type="button" disabled>Remover páginas e baixar PDF</button>
+      </div>
+    </div>
+
+    <div class="mode-panel" id="panelSplit" role="tabpanel" aria-labelledby="tabSplit" hidden>
+      <div id="cuts" class="cuts"></div>
+      <div class="actions">
+        <button class="secondary" id="addCut" type="button">+ Adicionar outro corte</button>
+        <button class="primary" id="splitBtn" type="button" disabled>Separar e baixar PDFs</button>
+      </div>
+      <p class="muted">Informe a página inicial e final de cada arquivo (inclusivo). Ex.: de <code>1</code> até <code>10</code> cria um PDF com as páginas 1 a 10.</p>
+    </div>
+
+    <div id="status" role="status"></div>
+  </section>
+</div>
+
+<footer>Central de Ferramentas &middot; Divisor e Editor de PDF</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+(() => {
+  const fileInput = document.getElementById('pdfFile');
+  const fileInfo = document.getElementById('fileInfo');
+  const tabRemove = document.getElementById('tabRemove');
+  const tabSplit = document.getElementById('tabSplit');
+  const panelRemove = document.getElementById('panelRemove');
+  const panelSplit = document.getElementById('panelSplit');
+  const pagesToRemoveInput = document.getElementById('pagesToRemove');
+  const removeOutputNameInput = document.getElementById('removeOutputName');
+  const removePagesBtn = document.getElementById('removePagesBtn');
+  const cutsEl = document.getElementById('cuts');
+  const addCutBtn = document.getElementById('addCut');
+  const splitBtn = document.getElementById('splitBtn');
+  const status = document.getElementById('status');
+
+  let selectedFile = null;
+  let pageCount = 0;
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1048576).toFixed(2)} MB`;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function setMode(mode) {
+    const isRemove = mode === 'remove';
+    tabRemove.classList.toggle('active', isRemove);
+    tabSplit.classList.toggle('active', !isRemove);
+    tabRemove.setAttribute('aria-selected', String(isRemove));
+    tabSplit.setAttribute('aria-selected', String(!isRemove));
+    panelRemove.hidden = !isRemove;
+    panelSplit.hidden = isRemove;
+    status.textContent = '';
+    status.className = '';
+  }
+
+  tabRemove.addEventListener('click', () => setMode('remove'));
+  tabSplit.addEventListener('click', () => setMode('split'));
+
+  function addCut(focusNew = false) {
+    const row = document.createElement('div');
+    row.className = 'cut';
+    row.innerHTML = `
+      <div><label>Página inicial</label><input class="from" type="number" min="1" step="1" placeholder="Ex.: 1"></div>
+      <div><label>Página final</label><input class="to" type="number" min="1" step="1" placeholder="Ex.: 10"></div>
+      <div class="name"><label>Nome do arquivo (sem .pdf)</label><input class="filename" type="text" placeholder="Digite o nome do arquivo"></div>
+      <button class="danger remove" type="button" title="Remover este corte">Remover</button>`;
+    row.querySelector('.remove').addEventListener('click', () => row.remove());
+    cutsEl.appendChild(row);
+    if (focusNew) row.querySelector('.from').focus();
+  }
+
+  addCut();
+  addCutBtn.addEventListener('click', () => addCut(true));
+
+  function setButtonsDisabled(disabled) {
+    splitBtn.disabled = disabled;
+    removePagesBtn.disabled = disabled;
+  }
+
+  fileInput.addEventListener('change', async () => {
+    selectedFile = fileInput.files[0] || null;
+    pageCount = 0;
+    status.textContent = '';
+    status.className = '';
+    if (!selectedFile) {
+      fileInfo.textContent = 'Nenhum PDF selecionado.';
+      setButtonsDisabled(true);
+      return;
+    }
+    try {
+      const bytes = await selectedFile.arrayBuffer();
+      const pdf = await PDFLib.PDFDocument.load(bytes);
+      pageCount = pdf.getPageCount();
+      fileInfo.innerHTML = `<strong>${escapeHtml(selectedFile.name)}</strong> &mdash; ${pageCount} página(s) &bull; ${formatBytes(selectedFile.size)}`;
+      setButtonsDisabled(false);
+    } catch (e) {
+      fileInfo.textContent = 'Não foi possível abrir o PDF. Verifique se o arquivo não está protegido por senha ou danificado.';
+      setButtonsDisabled(true);
+    }
+  });
+
+  function safeName(name) {
+    return name.trim().replace(/[\\/:*?"<>|]/g, '-').replace(/\.pdf$/i, '') || 'arquivo';
+  }
+
+  function downloadPdfBytes(bytes, filename) {
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function parsePageList(input, maxPage) {
+    const raw = input.trim();
+    if (!raw) {
+      return { error: 'Digite o número da página que deseja remover.' };
+    }
+
+    const pagesSet = new Set();
+    const parts = raw.split(',').map(p => p.trim()).filter(Boolean);
+    if (!parts.length) {
+      return { error: 'Formato inválido. Use números como 9 ou intervalos como 2-4.' };
+    }
+
+    for (const part of parts) {
+      const rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (rangeMatch) {
+        const start = Number(rangeMatch[1]);
+        const end = Number(rangeMatch[2]);
+        if (start < 1 || end < start || end > maxPage) {
+          return { error: `Intervalo inválido "${part}". Use páginas entre 1 e ${maxPage}, com início menor ou igual ao fim.` };
+        }
+        for (let p = start; p <= end; p++) {
+          pagesSet.add(p);
+        }
+      } else if (/^\d+$/.test(part)) {
+        const page = Number(part);
+        if (page < 1 || page > maxPage) {
+          return { error: `Página ${page} fora do intervalo. O PDF tem páginas de 1 até ${maxPage}.` };
+        }
+        pagesSet.add(page);
+      } else {
+        return { error: `Trecho inválido "${part}". Use apenas números e hífens separados por vírgula.` };
+      }
+    }
+
+    if (pagesSet.size >= maxPage) {
+      return { error: 'Você não pode remover todas as páginas do PDF.' };
+    }
+
+    return { pages: [...pagesSet].sort((a, b) => a - b) };
+  }
+
+  removePagesBtn.addEventListener('click', async () => {
+    if (!selectedFile || !pageCount) return;
+
+    const parsed = parsePageList(pagesToRemoveInput.value, pageCount);
+    if (parsed.error) {
+      status.className = 'error';
+      status.textContent = parsed.error;
+      return;
+    }
+
+    const removedSet = new Set(parsed.pages);
+    const remainingIndices = [];
+    for (let i = 0; i < pageCount; i++) {
+      if (!removedSet.has(i + 1)) {
+        remainingIndices.push(i);
+      }
+    }
+
+    const defaultBaseName = `${safeName(selectedFile.name)}-sem-paginas`;
+    const finalName = safeName(removeOutputNameInput.value || defaultBaseName);
+
+    setButtonsDisabled(true);
+    status.className = '';
+    status.textContent = `Removendo página(s) ${parsed.pages.join(', ')}...`;
+
+    try {
+      const sourceBytes = await selectedFile.arrayBuffer();
+      const sourcePdf = await PDFLib.PDFDocument.load(sourceBytes);
+      const outputPdf = await PDFLib.PDFDocument.create();
+      const copiedPages = await outputPdf.copyPages(sourcePdf, remainingIndices);
+      copiedPages.forEach(page => outputPdf.addPage(page));
+
+      const bytes = await outputPdf.save();
+      downloadPdfBytes(bytes, `${finalName}.pdf`);
+
+      status.className = 'success';
+      status.textContent = `Concluído! Página(s) removida(s): ${parsed.pages.join(', ')}. Arquivo "${finalName}.pdf" enviado para os downloads.`;
+    } catch (e) {
+      console.error(e);
+      status.className = 'error';
+      status.textContent = 'Ocorreu um erro ao remover as páginas. Detalhe: ' + (e.message || e);
+    } finally {
+      setButtonsDisabled(false);
+    }
+  });
+
+  splitBtn.addEventListener('click', async () => {
+    if (!selectedFile || !pageCount) return;
+    const rows = [...cutsEl.querySelectorAll('.cut')];
+    if (!rows.length) {
+      status.className = 'error';
+      status.textContent = 'Adicione pelo menos um corte.';
+      return;
+    }
+
+    const jobs = rows.map((row, i) => ({
+      start: Number(row.querySelector('.from').value),
+      end: Number(row.querySelector('.to').value),
+      name: safeName(row.querySelector('.filename').value || `arquivo-${i + 1}`)
+    }));
+
+    for (const job of jobs) {
+      if (!Number.isInteger(job.start) || !Number.isInteger(job.end) ||
+          job.start < 1 || job.end < job.start || job.end > pageCount) {
+        status.className = 'error';
+        status.textContent = `Intervalo inválido no arquivo "${job.name}". Use páginas entre 1 e ${pageCount}, com a página final maior ou igual à inicial.`;
+        return;
+      }
+    }
+
+    const names = jobs.map(j => j.name.toLowerCase());
+    if (new Set(names).size !== names.length) {
+      status.className = 'error';
+      status.textContent = 'Existem nomes de arquivos repetidos. Informe um nome diferente para cada corte.';
+      return;
+    }
+
+    setButtonsDisabled(true);
+    status.className = '';
+    status.textContent = 'Preparando os arquivos...';
+    try {
+      const sourceBytes = await selectedFile.arrayBuffer();
+      const sourcePdf = await PDFLib.PDFDocument.load(sourceBytes);
+      for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        status.textContent = `Criando ${i + 1} de ${jobs.length}: ${job.name}.pdf`;
+        const outputPdf = await PDFLib.PDFDocument.create();
+        const indices = Array.from({ length: job.end - job.start + 1 }, (_, n) => job.start - 1 + n);
+        const copiedPages = await outputPdf.copyPages(sourcePdf, indices);
+        copiedPages.forEach(page => outputPdf.addPage(page));
+        const bytes = await outputPdf.save();
+        downloadPdfBytes(bytes, `${job.name}.pdf`);
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      status.className = 'success';
+      status.textContent = `Concluído! ${jobs.length} PDF(s) enviado(s) para os downloads do navegador.`;
+    } catch (e) {
+      console.error(e);
+      status.className = 'error';
+      status.textContent = 'Ocorreu um erro ao gerar/salvar os PDFs. Detalhe: ' + (e.message || e);
+    } finally {
+      setButtonsDisabled(false);
+    }
+  });
+})();
+</script>
+</body>
+</html>

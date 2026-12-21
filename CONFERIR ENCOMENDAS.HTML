@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparador de Protocolos — Sentinel vs Admin</title>
+<style>
+  :root {
+    --bg-base: #060b14;
+    --bg-glow: radial-gradient(circle at 82% 8%, rgba(20, 87, 197, 0.28) 0%, rgba(12, 34, 72, 0.12) 38%, rgba(6, 11, 20, 0) 68%);
+    --surface: rgba(11, 19, 34, 0.88);
+    --surface-elevated: rgba(16, 28, 49, 0.9);
+    --border: rgba(148, 178, 224, 0.16);
+    --border-strong: rgba(56, 189, 248, 0.35);
+    --text-main: #f4f7fb;
+    --text-muted: #93a4be;
+    --text-label: #c4d1e6;
+    --accent: #257cff;
+    --accent-cyan: #38bdf8;
+    --secondary-bg: rgba(37, 124, 255, 0.14);
+    --secondary-hover: rgba(37, 124, 255, 0.24);
+    --success-text: #4ade80;
+    --error-text: #f87171;
+    font-family: "Segoe UI", Inter, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 36px 20px;
+    min-height: 100vh;
+    color: var(--text-main);
+    background-color: var(--bg-base);
+    background-image: var(--bg-glow);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app {
+    width: min(100%, 1040px);
+    margin: 0 auto;
+    flex: 1;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-label);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+  }
+
+  .back-btn:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+    background: var(--surface-elevated);
+    transform: translateX(-2px);
+  }
+
+  .back-btn.switch-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .back-btn:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+  }
+
+  header {
+    margin-bottom: 26px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    margin-bottom: 10px;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 24px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--accent-cyan);
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 4.5vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  h1 span { color: var(--accent-cyan); }
+
+  header p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(10px);
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    flex-shrink: 0;
+  }
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .files-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .file-card {
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+  }
+
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text-label);
+  }
+
+  input[type=file] {
+    width: 100%;
+    color: var(--text-label);
+    font-size: 13.5px;
+  }
+
+  input[type=file]::file-selector-button {
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 8px 13px;
+    margin-right: 10px;
+    font: 600 13px "Segoe UI", Arial, sans-serif;
+    color: var(--text-main);
+    background: var(--secondary-bg);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+
+  input[type=file]::file-selector-button:hover {
+    background: var(--secondary-hover);
+    border-color: var(--accent-cyan);
+  }
+
+  select,
+  .filter-input {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font: inherit;
+    font-size: 13.5px;
+    color: var(--text-main);
+    background: rgba(6, 12, 24, 0.85);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  select { margin-top: 10px; }
+  .filter-input { margin-bottom: 10px; }
+
+  select:focus,
+  .filter-input:focus {
+    outline: none;
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+  }
+
+  .filter-input::placeholder { color: #637591; }
+
+  .file-meta {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  .file-meta strong { color: var(--accent-cyan); }
+
+  .options-row {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    color: var(--text-label);
+  }
+
+  .options-row code {
+    color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.1);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: Consolas, monospace;
+  }
+
+  .checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+
+  button {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 16px;
+    font: 600 14px "Segoe UI", Arial, sans-serif;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  }
+
+  button.sm {
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  button:active:not(:disabled) { transform: translateY(1px); }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 2px;
+  }
+
+  .primary {
+    color: #ffffff;
+    background: linear-gradient(135deg, #257cff 0%, #1659c7 100%);
+    box-shadow: 0 6px 18px rgba(37, 124, 255, 0.3);
+  }
+
+  .primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #3587ff 0%, #1450b3 100%);
+  }
+
+  .secondary {
+    color: #d8e8ff;
+    background: var(--secondary-bg);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+
+  .secondary:hover:not(:disabled) {
+    background: var(--secondary-hover);
+    border-color: var(--accent-cyan);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  #status {
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .success { color: var(--success-text); }
+  .error { color: var(--error-text); }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .stat-box {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+  }
+
+  .stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+  }
+
+  .stat-label {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .result-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-elevated);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .result-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .result-card h3 {
+    margin: 0 0 4px;
+    font-size: 15.5px;
+    color: var(--text-main);
+  }
+
+  .result-card p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  .list-box {
+    max-height: 320px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: rgba(6, 12, 24, 0.85);
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .list-item {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(148, 178, 224, 0.08);
+    color: var(--text-label);
+  }
+
+  .list-item:last-child { border-bottom: 0; }
+
+  .proto-code {
+    font-family: Consolas, monospace;
+    font-weight: 700;
+    color: var(--accent-cyan);
+  }
+
+  .proto-extra {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .empty-msg {
+    padding: 18px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  footer {
+    width: min(100%, 1040px);
+    margin: 24px auto 0;
+    color: #71839f;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  @media (max-width: 760px) {
+    body { padding: 24px 14px; }
+    .panel { padding: 18px; }
+    .files-grid,
+    .results-grid,
+    .summary-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="topbar" aria-label="Navegação">
+    <a class="back-btn" href="./INDEX.html">
+      <span aria-hidden="true">&larr;</span>
+      Voltar para a Central
+    </a>
+    <a class="back-btn switch-btn" href="./PDF%20REMOVE%20CUT.html">
+      Ir para Divisor e Editor de PDF
+      <span aria-hidden="true">&rarr;</span>
+    </a>
+  </nav>
+
+  <header>
+    <div class="eyebrow">Conferência de Planilhas</div>
+    <h1>Comparador de <span>Protocolos</span></h1>
+    <p>Envie a <strong>Planilha Sentinel</strong> e a <strong>Planilha Admin</strong> (.xlsx, .xls ou .csv). O sistema localiza a coluna <strong>Protocolo</strong> e exporta as divergências mantendo todas as colunas originais.</p>
+  </header>
+
+  <section class="panel">
+    <div class="step-header">
+      <span class="step-badge">1</span>
+      <h2>Selecione as planilhas</h2>
+    </div>
+
+    <div class="files-grid">
+      <div class="file-card">
+        <label for="fileSentinel">Planilha Sentinel</label>
+        <input id="fileSentinel" type="file" accept=".xlsx,.xls,.csv">
+        <div id="metaSentinel" class="file-meta">Nenhum arquivo carregado.</div>
+        <select id="colSentinel" hidden aria-label="Coluna de protocolo da Planilha Sentinel"></select>
+      </div>
+
+      <div class="file-card">
+        <label for="fileAdmin">Planilha Admin</label>
+        <input id="fileAdmin" type="file" accept=".xlsx,.xls,.csv">
+        <div id="metaAdmin" class="file-meta">Nenhum arquivo carregado.</div>
+        <select id="colAdmin" hidden aria-label="Coluna de protocolo da Planilha Admin"></select>
+      </div>
+    </div>
+
+    <div class="options-row">
+      <label class="checkbox-label">
+        <input id="stripLeadingZeros" type="checkbox" checked>
+        Ignorar zeros à esquerda (ex.: <code>01186930</code> = <code>1186930</code>)
+      </label>
+      <label class="checkbox-label">
+        <input id="ignoreCase" type="checkbox" checked>
+        Ignorar maiúsculas/minúsculas e espaços extras
+      </label>
+      <label class="checkbox-label">
+        <input id="onlyDigits" type="checkbox">
+        Ignorar pontos, traços e barras
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="compareBtn" type="button" disabled>Comparar protocolos</button>
+      <button class="secondary" id="exportAllBtn" type="button" disabled>Baixar relatório completo (.xlsx)</button>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+
+  <section class="panel" id="resultsPanel" hidden>
+    <div class="step-header">
+      <span class="step-badge">2</span>
+      <h2>Resultado da comparação</h2>
+    </div>
+
+    <div class="summary-grid">
+      <div class="stat-box">
+        <div class="stat-value" id="statOnlySentinel">0</div>
+        <div class="stat-label">Constam só na Planilha Sentinel</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" id="statOnlyAdmin">0</div>
+        <div class="stat-label">Constam só na Planilha Admin</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" id="statBoth">0</div>
+        <div class="stat-label">Presentes nas duas planilhas</div>
+      </div>
+    </div>
+
+    <div class="results-grid">
+      <div class="result-card">
+        <div class="result-card-header">
+          <div>
+            <h3>Divergências da Planilha Sentinel</h3>
+            <p>Constam na Sentinel e NÃO na Admin</p>
+          </div>
+          <button class="secondary sm" id="exportSentinelBtn" type="button">Baixar divergências Sentinel</button>
+        </div>
+        <input class="filter-input" id="filterSentinel" type="text" placeholder="Filtrar protocolo ou detalhe...">
+        <div class="list-box" id="listOnlySentinel"></div>
+      </div>
+
+      <div class="result-card">
+        <div class="result-card-header">
+          <div>
+            <h3>Divergências da Planilha Admin</h3>
+            <p>Constam na Admin e NÃO na Sentinel</p>
+          </div>
+          <button class="secondary sm" id="exportAdminBtn" type="button">Baixar divergências Admin</button>
+        </div>
+        <input class="filter-input" id="filterAdmin" type="text" placeholder="Filtrar protocolo ou detalhe...">
+        <div class="list-box" id="listOnlyAdmin"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>Central de Ferramentas &middot; Comparador de Protocolos</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(() => {
+  const state = {
+    sentinel: null,
+    admin: null,
+    lastComparison: null
+  };
+
+  const fileSentinelInput = document.getElementById('fileSentinel');
+  const fileAdminInput = document.getElementById('fileAdmin');
+  const metaSentinel = document.getElementById('metaSentinel');
+  const metaAdmin = document.getElementById('metaAdmin');
+  const colSentinelSelect = document.getElementById('colSentinel');
+  const colAdminSelect = document.getElementById('colAdmin');
+  const stripLeadingZerosEl = document.getElementById('stripLeadingZeros');
+  const ignoreCaseEl = document.getElementById('ignoreCase');
+  const onlyDigitsEl = document.getElementById('onlyDigits');
+  const compareBtn = document.getElementById('compareBtn');
+  const exportAllBtn = document.getElementById('exportAllBtn');
+  const exportSentinelBtn = document.getElementById('exportSentinelBtn');
+  const exportAdminBtn = document.getElementById('exportAdminBtn');
+  const filterSentinelInput = document.getElementById('filterSentinel');
+  const filterAdminInput = document.getElementById('filterAdmin');
+  const statusEl = document.getElementById('status');
+  const resultsPanel = document.getElementById('resultsPanel');
+
+  function normalizeHeader(text) {
+    return String(text || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\?/g, 'a')
+      .toLowerCase()
+      .trim();
+  }
+
+  function cleanHeaderLabel(text, index) {
+    const raw = String(text || '').trim();
+    if (!raw) return `Coluna ${index + 1}`;
+    return raw.replace(/Destinata\?rio/gi, 'Destinatário');
+  }
+
+  function findProtocolColumnIndex(headers) {
+    let idx = headers.findIndex(h => normalizeHeader(h) === 'protocolo');
+    if (idx !== -1) return idx;
+    return headers.findIndex(h => normalizeHeader(h).includes('protocolo'));
+  }
+
+  function detectCsvDelimiter(text) {
+    const firstLine = (text.split(/\r?\n/)[0] || '');
+    const semicolons = (firstLine.match(/;/g) || []).length;
+    const commas = (firstLine.match(/,/g) || []).length;
+    return semicolons >= commas ? ';' : ',';
+  }
+
+  async function parseFile(file) {
+    const isCsv = /\.csv$/i.test(file.name);
+    let workbook;
+
+    if (isCsv) {
+      const buffer = await file.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buffer);
+      if (text.includes('\ufffd')) {
+        text = new TextDecoder('windows-1252').decode(buffer);
+      }
+      const FS = detectCsvDelimiter(text);
+      workbook = XLSX.read(text, { type: 'string', FS });
+    } else {
+      const buffer = await file.arrayBuffer();
+      workbook = XLSX.read(buffer, { type: 'array' });
+    }
+
+    const firstSheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[firstSheetName];
+    const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+
+    const headerRowIndex = matrix.findIndex(row => row.some(cell => String(cell).trim() !== ''));
+    if (headerRowIndex === -1) {
+      throw new Error('A planilha está vazia.');
+    }
+
+    const rawHeaders = matrix[headerRowIndex].map((h, i) => cleanHeaderLabel(h, i));
+
+    const validColIndices = rawHeaders
+      .map((_, colIdx) => colIdx)
+      .filter(colIdx => {
+        const headerText = String(matrix[headerRowIndex][colIdx] || '').trim();
+        if (headerText && !/^coluna \d+$/i.test(headerText)) return true;
+        return matrix.slice(headerRowIndex + 1).some(r => String(r[colIdx] || '').trim() !== '');
+      });
+
+    const filteredHeaders = validColIndices.map(i => rawHeaders[i]);
+    const rows = matrix
+      .slice(headerRowIndex + 1)
+      .filter(row => row.some(cell => String(cell).trim() !== ''))
+      .map(row => validColIndices.map(i => String(row[i] ?? '').trim()));
+
+    const detectedIndex = findProtocolColumnIndex(filteredHeaders);
+
+    return {
+      fileName: file.name,
+      sheetName: firstSheetName,
+      headers: filteredHeaders,
+      rows,
+      detectedIndex
+    };
+  }
+
+  function populateSelect(selectEl, headers, detectedIndex) {
+    selectEl.innerHTML = '';
+    headers.forEach((h, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = idx === detectedIndex ? `Coluna detectada: ${h}` : `Coluna: ${h}`;
+      selectEl.appendChild(opt);
+    });
+    selectEl.value = String(detectedIndex >= 0 ? detectedIndex : 0);
+    selectEl.hidden = false;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  async function handleFileChange(slot, fileInput, metaEl, selectEl) {
+    const file = fileInput.files[0];
+    state[slot] = null;
+    state.lastComparison = null;
+    exportAllBtn.disabled = true;
+    resultsPanel.hidden = true;
+    statusEl.textContent = '';
+    statusEl.className = '';
+
+    if (!file) {
+      metaEl.textContent = 'Nenhum arquivo carregado.';
+      selectEl.hidden = true;
+      compareBtn.disabled = true;
+      return;
+    }
+
+    try {
+      const parsed = await parseFile(file);
+      state[slot] = parsed;
+      populateSelect(selectEl, parsed.headers, parsed.detectedIndex);
+
+      if (parsed.detectedIndex >= 0) {
+        metaEl.innerHTML = `Aba: <strong>${escapeHtml(parsed.sheetName)}</strong> &bull; Coluna <strong>"${escapeHtml(parsed.headers[parsed.detectedIndex])}"</strong> (${parsed.rows.length} linhas).`;
+      } else {
+        metaEl.innerHTML = `Aba: <strong>${escapeHtml(parsed.sheetName)}</strong> &bull; Selecione a coluna de protocolo abaixo:`;
+      }
+    } catch (err) {
+      metaEl.textContent = 'Erro ao ler arquivo: ' + (err.message || err);
+      selectEl.hidden = true;
+    }
+
+    compareBtn.disabled = !(state.sentinel && state.admin);
+  }
+
+  fileSentinelInput.addEventListener('change', () =>
+    handleFileChange('sentinel', fileSentinelInput, metaSentinel, colSentinelSelect)
+  );
+  fileAdminInput.addEventListener('change', () =>
+    handleFileChange('admin', fileAdminInput, metaAdmin, colAdminSelect)
+  );
+
+  function normalizeValue(val) {
+    let s = String(val ?? '').trim();
+    if (!s) return '';
+    if (ignoreCaseEl.checked) s = s.toLowerCase();
+    if (onlyDigitsEl.checked) s = s.replace(/[^a-zA-Z0-9]/g, '');
+    if (stripLeadingZerosEl.checked && /^0+\d+$/.test(s)) {
+      s = s.replace(/^0+/, '');
+    }
+    return s;
+  }
+
+  function findPreviewColumns(headers, protoIdx) {
+    const targets = ['destinatario', 'unidade', 'rastreio', 'situacao', 'entrada em'];
+    const indices = [];
+    headers.forEach((h, idx) => {
+      if (idx === protoIdx) return;
+      const norm = normalizeHeader(h);
+      if (targets.some(t => norm.includes(t))) {
+        indices.push(idx);
+      }
+    });
+    return indices.slice(0, 3);
+  }
+
+  function extractProtocols(dataset, colIndex) {
+    const map = new Map();
+    const previewCols = findPreviewColumns(dataset.headers, colIndex);
+
+    for (const row of dataset.rows) {
+      const display = String(row[colIndex] ?? '').trim();
+      const key = normalizeValue(display);
+      if (!key) continue;
+
+      const extraPreview = previewCols
+        .map(idx => String(row[idx] ?? '').trim())
+        .filter(Boolean)
+        .join(' • ');
+
+      if (!map.has(key)) {
+        map.set(key, {
+          protocol: display,
+          extra: extraPreview,
+          fullRow: row
+        });
+      }
+    }
+    return map;
+  }
+
+  function renderList(container, items, filterText = '') {
+    const q = filterText.trim().toLowerCase();
+    const filtered = q
+      ? items.filter(item =>
+          item.protocol.toLowerCase().includes(q) ||
+          (item.extra && item.extra.toLowerCase().includes(q))
+        )
+      : items;
+
+    if (!filtered.length) {
+      container.innerHTML = q
+        ? '<div class="empty-msg">Nenhum resultado para o filtro digitado.</div>'
+        : '<div class="empty-msg">Nenhuma divergência encontrada.</div>';
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map(item => `
+        <div class="list-item">
+          <span class="proto-code">${escapeHtml(item.protocol)}</span>
+          ${item.extra ? `<span class="proto-extra">${escapeHtml(item.extra)}</span>` : ''}
+        </div>
+      `)
+      .join('');
+  }
+
+  filterSentinelInput.addEventListener('input', () => {
+    if (!state.lastComparison) return;
+    renderList(document.getElementById('listOnlySentinel'), state.lastComparison.onlyInSentinel, filterSentinelInput.value);
+  });
+
+  filterAdminInput.addEventListener('input', () => {
+    if (!state.lastComparison) return;
+    renderList(document.getElementById('listOnlyAdmin'), state.lastComparison.onlyInAdmin, filterAdminInput.value);
+  });
+
+  function buildCleanSheet(headers, items) {
+    const nonEmptyColIndices = headers
+      .map((_, idx) => idx)
+      .filter(idx => items.some(item => String(item.fullRow[idx] ?? '').trim() !== ''));
+
+    const activeIndices = nonEmptyColIndices.length ? nonEmptyColIndices : headers.map((_, i) => i);
+    const cleanHeaders = activeIndices.map(i => headers[i]);
+    const dataRows = items.map(item => activeIndices.map(i => item.fullRow[i] ?? ''));
+
+    const aoa = [cleanHeaders, ...dataRows];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    ws['!cols'] = cleanHeaders.map((header, colPos) => {
+      let maxLen = String(header).length;
+      for (const row of dataRows) {
+        const cellLen = String(row[colPos] ?? '').length;
+        if (cellLen > maxLen) maxLen = cellLen;
+      }
+      return { wch: Math.min(Math.max(maxLen + 3, 12), 45) };
+    });
+
+    if (cleanHeaders.length > 0 && dataRows.length > 0) {
+      const lastColLetter = XLSX.utils.encode_col(cleanHeaders.length - 1);
+      ws['!autofilter'] = { ref: `A1:${lastColLetter}${dataRows.length + 1}` };
+    }
+
+    return ws;
+  }
+
+  function downloadSingleDivergence(headers, items, sheetName, fileName) {
+    const wb = XLSX.utils.book_new();
+    const ws = buildCleanSheet(headers, items);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, fileName);
+  }
+
+  compareBtn.addEventListener('click', () => {
+    if (!state.sentinel || !state.admin) return;
+
+    const colIdxSentinel = Number(colSentinelSelect.value);
+    const colIdxAdmin = Number(colAdminSelect.value);
+
+    const mapSentinel = extractProtocols(state.sentinel, colIdxSentinel);
+    const mapAdmin = extractProtocols(state.admin, colIdxAdmin);
+
+    const onlyInSentinel = [];
+    const onlyInAdmin = [];
+    const inBoth = [];
+
+    for (const [key, infoSentinel] of mapSentinel.entries()) {
+      if (mapAdmin.has(key)) {
+        inBoth.push(infoSentinel);
+      } else {
+        onlyInSentinel.push(infoSentinel);
+      }
+    }
+
+    for (const [key, infoAdmin] of mapAdmin.entries()) {
+      if (!mapSentinel.has(key)) {
+        onlyInAdmin.push(infoAdmin);
+      }
+    }
+
+    document.getElementById('statOnlySentinel').textContent = onlyInSentinel.length;
+    document.getElementById('statOnlyAdmin').textContent = onlyInAdmin.length;
+    document.getElementById('statBoth').textContent = inBoth.length;
+
+    filterSentinelInput.value = '';
+    filterAdminInput.value = '';
+
+    renderList(document.getElementById('listOnlySentinel'), onlyInSentinel);
+    renderList(document.getElementById('listOnlyAdmin'), onlyInAdmin);
+
+    state.lastComparison = {
+      sentinelHeaders: state.sentinel.headers,
+      adminHeaders: state.admin.headers,
+      onlyInSentinel,
+      onlyInAdmin,
+      inBoth
+    };
+
+    resultsPanel.hidden = false;
+    exportAllBtn.disabled = false;
+    statusEl.className = 'success';
+    statusEl.textContent = `Comparação concluída: ${mapSentinel.size} protocolos únicos na Planilha Sentinel e ${mapAdmin.size} na Planilha Admin.`;
+  });
+
+  exportSentinelBtn.addEventListener('click', () => {
+    const comp = state.lastComparison;
+    if (!comp) return;
+    downloadSingleDivergence(
+      comp.sentinelHeaders,
+      comp.onlyInSentinel,
+      'Divergencias_Sentinel',
+      'divergencias-planilha-sentinel.xlsx'
+    );
+  });
+
+  exportAdminBtn.addEventListener('click', () => {
+    const comp = state.lastComparison;
+    if (!comp) return;
+    downloadSingleDivergence(
+      comp.adminHeaders,
+      comp.onlyInAdmin,
+      'Divergencias_Admin',
+      'divergencias-planilha-admin.xlsx'
+    );
+  });
+
+  exportAllBtn.addEventListener('click', () => {
+    const comp = state.lastComparison;
+    if (!comp) return;
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      buildCleanSheet(comp.sentinelHeaders, comp.onlyInSentinel),
+      'Divergencias_Sentinel'
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      buildCleanSheet(comp.adminHeaders, comp.onlyInAdmin),
+      'Divergencias_Admin'
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      buildCleanSheet(comp.sentinelHeaders, comp.inBoth),
+      'Em_Ambas'
+    );
+
+    XLSX.writeFile(wb, 'comparacao-sentinel-vs-admin.xlsx');
+  });
+})();
+</script>
+</body>
+</html>
